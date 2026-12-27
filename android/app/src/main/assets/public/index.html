@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e9e5b">
+<title>Temps de travail</title>
+<style>
+  :root{
+    --vert:#2e9e5b; --orange:#ee8a1f; --fond:#f3f5f4; --texte:#1c2420; --gris:#66736c; --carte:#fff; --bord:#dde3df;
+    --zone:var(--orange);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);
+       padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .app{max-width:520px;margin:0 auto;padding:12px 16px calc(90px + var(--pub,0px))}
+  .page[hidden]{display:none}
+  .onglets{position:fixed;left:0;right:0;bottom:var(--pub,0px);display:grid;grid-template-columns:1fr 1fr;background:#fff;border-top:1px solid var(--bord);padding-bottom:env(safe-area-inset-bottom)}
+  .onglets button{border:0;background:none;padding:16px 8px;font-size:16px;font-weight:600;color:var(--gris)}
+  .onglets button.actif{color:var(--vert);box-shadow:inset 0 3px 0 var(--vert)}
+
+  /* ===== ZONE D'AFFICHAGE (verte si le compteur tourne, orange sinon) ===== */
+  .zone{background:var(--zone);color:#fff;border-radius:18px;padding:18px;transition:background .3s;
+        box-shadow:0 4px 14px rgba(0,0,0,.15)}
+  .zone.on{--zone:var(--vert)}
+  .etat{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+        background:rgba(255,255,255,.22);padding:4px 10px;border-radius:99px}
+  .date{margin:10px 0 2px;font-size:15px;opacity:.95;text-transform:capitalize}
+  .grand{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.05;margin:2px 0}
+  .lib{font-size:13px;opacity:.9}
+  .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:16px}
+  .grille b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+  .grille .large{grid-column:1/-1}
+  .boutons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+  button.b{border:0;border-radius:14px;padding:16px 8px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;
+           box-shadow:0 2px 0 rgba(0,0,0,.2)}
+  button.b:active{transform:translateY(1px)}
+  button.b:disabled{opacity:.45;cursor:default}
+  #entree{background:#1d5f3a} #sortie{background:#3a3f45}
+
+  /* ===== FORMULES ===== */
+  h2{font-size:15px;margin:26px 4px 8px;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
+  .carte{background:var(--carte);border:1px solid var(--bord);border-radius:14px;overflow:hidden}
+  .ligne{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 14px;border-top:1px solid var(--bord)}
+  .ligne:first-child{border-top:0}
+  .ligne .nom{font-weight:600}
+  .ligne .val{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+  .ligne .f{grid-column:1/-1;font-size:12.5px;color:var(--gris)}
+  .ligne input{font:inherit;font-weight:700;border:1px solid var(--bord);border-radius:8px;padding:4px 6px;width:96px;text-align:right}
+  .regles{font-size:13px;color:var(--gris);padding:4px 6px;line-height:1.5}
+  .petit{display:block;margin:18px auto 0;background:none;border:0;color:var(--gris);text-decoration:underline;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- PAGE 1 : zone verte -->
+  <div class="page" id="page1">
+  <section class="zone" id="zone">
+    <span class="etat" id="etat">Pas commencé</span>
+    <div class="date" id="date"></div>
+
+    <div class="lib">Temps de travail</div>
+    <div class="grand" id="tps">00:00:00</div>
+
+    <div class="grille">
+      <div><span class="lib">Début</span><b id="debut">--:--</b></div>
+      <div><span class="lib">Pause</span><b id="pause">00:00:00</b></div>
+      <div class="large"><span class="lib">Zone de perte</span><b id="perte">--:-- → --:--</b></div>
+    </div>
+
+    <div class="boutons">
+      <button class="b" id="entree">Entrée</button>
+      <button class="b" id="sortie">Sortie</button>
+    </div>
+  </section>
+  <button class="petit" id="reset">Remettre la journée à zéro</button>
+  </div>
+
+  <!-- PAGE 2 : calculs -->
+  <div class="page" id="page2" hidden>
+  <h2>Calculs</h2>
+  <section class="carte" id="calculs"></section>
+
+  <h2>Paramètres</h2>
+  <section class="carte">
+    <div class="ligne"><div class="nom">Pause mini</div><div class="val"><input id="pMini" type="text" inputmode="numeric" placeholder="hh:mm" value="00:30"></div></div>
+    <div class="ligne"><div class="nom">Durée fin zone de perte</div><div class="val"><input id="dFin" type="text" inputmode="numeric" placeholder="hh:mm" value="10:00"></div></div>
+  </section>
+
+  <h2>Fonctionnement</h2>
+  <div class="regles">
+    • <b>Entrée</b> : 1<sup>re</sup> fois de la journée, enregistre l'heure de début et lance le compteur de travail. Ensuite, relance le compteur de travail et arrête le compteur de pause.<br>
+    • <b>Sortie</b> : met en pause le compteur de travail et lance le compteur de pause.<br>
+    • Rectangle <b style="color:var(--vert)">vert</b> si le compteur de travail tourne, <b style="color:var(--orange)">orange</b> sinon.
+  </div>
+  </div>
+</div>
+
+<nav class="onglets">
+  <button id="t1" class="actif">Accueil</button>
+  <button id="t2">Calculs</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "tps_pp_v1";
+const MIN = 60000;
+
+/* ---------- état (sauvegardé sur le téléphone) ---------- */
+function jourStr(d = new Date()){ return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+let S = { jour: jourStr(), debut: null, pauseCumul: 0, pauseDepuis: null, pMini: "00:30", dFin: "10:00" };
+try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) S = Object.assign(S, x); } catch(e){}
+function nouvelleJourneeSiBesoin(){
+  if (S.jour !== jourStr()) { S.jour = jourStr(); S.debut = null; S.pauseCumul = 0; S.pauseDepuis = null; sauver(); }
+}
+function sauver(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+/* ---------- utilitaires ---------- */
+const p2 = n => String(n).padStart(2,"0");
+function hms(ms){ ms = Math.max(0, Math.floor(ms/1000)); return p2(Math.floor(ms/3600))+":"+p2(Math.floor(ms%3600/60))+":"+p2(ms%60); }
+function hm(ts){ const d = new Date(ts); return p2(d.getHours())+":"+p2(d.getMinutes()); }
+function hmDur(ms){ ms = Math.max(0, Math.round(ms/MIN)); return p2(Math.floor(ms/60))+":"+p2(ms%60); }
+function dureeMs(hhmm){ const [h,m] = (hhmm||"0:0").split(":").map(Number); return ((h||0)*60+(m||0))*MIN; }
+
+/* ---------- boutons ---------- */
+$("entree").onclick = () => {
+  nouvelleJourneeSiBesoin();
+  const now = Date.now();
+  if (S.debut === null) { S.debut = now; }                    // 1ère entrée du jour
+  else if (S.pauseDepuis !== null) { S.pauseCumul += now - S.pauseDepuis; S.pauseDepuis = null; } // fin de pause
+  sauver(); rafraichir();
+};
+$("sortie").onclick = () => {
+  if (S.debut !== null && S.pauseDepuis === null) { S.pauseDepuis = Date.now(); sauver(); rafraichir(); }
+};
+$("reset").onclick = () => {
+  if (confirm("Remettre la journée à zéro ?")) { S.debut = null; S.pauseCumul = 0; S.pauseDepuis = null; sauver(); rafraichir(); }
+};
+$("pMini").onchange = e => { S.pMini = /^\d{1,2}:\d{2}$/.test(e.target.value) ? e.target.value : "00:30"; e.target.value = S.pMini; sauver(); rafraichir(); };
+$("dFin").onchange  = e => { S.dFin  = /^\d{1,2}:\d{2}$/.test(e.target.value) ? e.target.value : "10:00"; e.target.value = S.dFin; sauver(); rafraichir(); };
+
+/* ---------- affichage + formules ---------- */
+function ligne(nom, val, formule){
+  return `<div class="ligne"><div class="nom">${nom}</div><div class="val">${val}</div><div class="f">${formule}</div></div>`;
+}
+function rafraichir(){
+  nouvelleJourneeSiBesoin();
+  const now = Date.now();
+  const enPause = S.pauseDepuis !== null;
+  const commence = S.debut !== null;
+  const tourne = commence && !enPause;
+
+  const pMini = dureeMs(S.pMini), dFin = dureeMs(S.dFin);
+  const pause = S.pauseCumul + (enPause ? now - S.pauseDepuis : 0);          // Compteur durée pause
+  const tps   = commence ? now - S.debut - pause : 0;                         // heure actuelle − début − pause
+  const pauseCorr = Math.max(pause, pMini);                                   // SI(pause>mini; pause; mini)
+  const debut = commence ? S.debut : null;
+  const finPerte  = commence ? debut - pauseCorr + dFin : null;               // début − pause corrigée + durée fin zone de perte
+  const finSansPerte = commence ? finPerte - 2*pMini + pause : null;          // fin zone de perte − (2 × pause mini) + pause
+  const debPerte = finSansPerte;                                              // début zone de perte = heure de fin sans perte
+
+  /* zone verte / orange */
+  $("zone").classList.toggle("on", tourne);
+  $("etat").textContent = !commence ? "Pas commencé" : tourne ? "Travail en cours" : "En pause";
+  $("date").textContent = new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("tps").textContent = hms(tps);
+  $("debut").textContent = commence ? hm(debut) : "--:--";
+  $("pause").textContent = hms(pause);
+  $("perte").textContent = !commence ? "--:-- → --:--" : (finPerte < debPerte ? "Pas de perte aujourd'hui" : hm(debPerte)+" → "+hm(finPerte));
+  $("entree").disabled = tourne;
+  $("sortie").disabled = !tourne;
+
+  /* formules en dessous */
+  const v = x => commence ? hm(x) : "—";
+  $("calculs").innerHTML =
+    ligne("Date du jour", new Date().toLocaleDateString("fr-FR"), "= AUJOURD'HUI()") +
+    ligne("Début", v(debut), "= heure de la 1ʳᵉ validation du jour sur « Entrée »") +
+    ligne("Pause", hms(pause), "= compteur durée pause (tourne quand « Sortie » est actif)") +
+    ligne("Temps de travail", commence ? hms(tps) : "—", "= heure actuelle − début − pause") +
+    ligne("Pause mini", hmDur(pMini), "= paramètre") +
+    ligne("Durée pause corrigée", commence ? hmDur(pauseCorr) : "—", "= SI(pause > pause mini ; pause ; pause mini)") +
+    ligne("Fin zone de perte", v(finPerte), "= début − durée pause corrigée + durée fin zone de perte") +
+    ligne("Heure de fin sans perte", v(finSansPerte), "= fin zone de perte − (2 × pause mini) + pause") +
+    ligne("Début zone de perte", v(debPerte), "= heure de fin sans perte");
+}
+function page(n){
+  $("page1").hidden = n!==1; $("page2").hidden = n!==2;
+  $("t1").classList.toggle("actif", n===1); $("t2").classList.toggle("actif", n===2);
+  window.scrollTo(0,0);
+}
+$("t1").onclick = () => page(1); $("t2").onclick = () => page(2);
+rafraichir();
+$("pMini").value = S.pMini; $("dFin").value = S.dFin;
+setInterval(rafraichir, 1000);
+document.addEventListener("visibilitychange", rafraichir);
+
+/* ---------- BANNIÈRE PUBLICITAIRE (AdMob) ----------
+   Les identifiants ci-dessous sont des IDENTIFIANTS DE TEST de Google.
+   Pour la vraie publicité : remplace BANNER_ID par ton ID de bannière AdMob
+   (ca-app-pub-XXXX/YYYY), mets TEST = false, et change aussi l'ID d'appli
+   dans android/app/src/main/AndroidManifest.xml. */
+const ADS = { TEST: true, BANNER_ID: "ca-app-pub-3940256099942544/6300978111" };
+function infoPub(t){ const e = document.getElementById("pubInfo"); if (e) e.textContent = "Pub : " + t; }
+(async () => {
+  try {
+    if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) { infoPub("inactive (pas dans l'appli Android)"); return; }
+    infoPub("démarrage…");
+    const AdMob = (Capacitor.Plugins && Capacitor.Plugins.AdMob) || (Capacitor.registerPlugin && Capacitor.registerPlugin("AdMob"));
+    if (!AdMob) { infoPub("plugin AdMob introuvable"); return; }
+    AdMob.addListener("bannerAdSizeChanged", info => {
+      document.documentElement.style.setProperty("--pub", (info && info.height ? info.height : 0) + "px");
+    });
+    AdMob.addListener("bannerAdLoaded", () => infoPub("bannière chargée"));
+    AdMob.addListener("bannerAdFailedToLoad", e => infoPub("échec de chargement : " + JSON.stringify(e)));
+    await AdMob.initialize({ initializeForTesting: ADS.TEST });
+    infoPub("initialisée, demande de bannière…");
+    await AdMob.showBanner({ adId: ADS.BANNER_ID, adSize: "ADAPTIVE_BANNER", position: "BOTTOM_CENTER", margin: 0, isTesting: ADS.TEST });
+  } catch (e) { infoPub("erreur : " + (e && (e.message || JSON.stringify(e)))); }
+})();
+</script>
+</body>
+</html>

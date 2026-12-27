@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Temps de travail</string>
+    <string name="title_activity_main">Temps de travail</string>
+    <string name="package_name">temps.de.travail.pp</string>
+    <string name="custom_url_scheme">temps.de.travail.pp</string>
+</resources>
