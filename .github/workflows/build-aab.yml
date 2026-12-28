@@ -23,6 +23,9 @@ jobs:
 
       - run: chmod +x android/gradlew
 
+      - name: Numero de version (augmente a chaque construction)
+        run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_ENV"
+
       - name: Preparer la cle de signature
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
 
@@ -39,4 +42,3 @@ jobs:
         with:
           name: appli-tps-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
-
